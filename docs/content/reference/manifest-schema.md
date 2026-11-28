@@ -103,7 +103,7 @@ spec:
 | `spec.volumes[].name` | yes (per entry) | — | Logical volume name; must be unique within the manifest. |
 | `spec.volumes[].mountPath` | yes (per entry) | — | Absolute path inside the container. |
 | `spec.command` | no | the image's default command | List of strings that replaces the image's default command (Docker `CMD`); the image's entrypoint is kept. See [`spec.command`](#speccommand). |
-| `spec.dockerSocket` | no | — | Only `readOnly`: mounts the host's `/var/run/docker.sock` read-only at the same path. Requires the team's `quotas.allowDockerSocket`; otherwise the deploy fails before anything is created. Adding or removing it recreates the container. |
+| `spec.dockerSocket` | no | — | Only `readOnly`: mounts the host's `/var/run/docker.sock` read-only at the same path. Requires the team's `quotas.allowDockerSocket`; otherwise the deploy fails before anything is created. Adding or removing it recreates the container. A collector can select containers by their [labels](#container-labels). |
 | `spec.imagePullPolicy` | no | the `imagePullPolicy` default in `config.yml` when set; else `Always` for `:latest` or no tag, `IfNotPresent` otherwise | Image pull policy: `Always`, `IfNotPresent`, or `Pinned`. See [Image pull policy](#image-pull-policy). |
 
 † Each `env` entry must set exactly one of `value`, `valueFrom`, `template`, or `generated`.
@@ -165,7 +165,7 @@ spec:
 | `spec.networking.exposeToPlatform` | no | `false` | Attach the container to the platform network and include it in Traefik routing generation. |
 | `spec.networking.publish` | no | not published | Publish the container's `spec.port` on the host's loopback interface (`localhost:<port>`). See [`spec.networking.publish`](#specnetworkingpublish). |
 | `spec.command` | no | the image's default command | List of strings that replaces the image's default command (Docker `CMD`); the image's entrypoint is kept. See [`spec.command`](#speccommand). |
-| `spec.dockerSocket` | no | — | Only `readOnly`: mounts the host's `/var/run/docker.sock` read-only at the same path. Requires the team's `quotas.allowDockerSocket`; otherwise the deploy fails before anything is created. Adding or removing it recreates the container. |
+| `spec.dockerSocket` | no | — | Only `readOnly`: mounts the host's `/var/run/docker.sock` read-only at the same path. Requires the team's `quotas.allowDockerSocket`; otherwise the deploy fails before anything is created. Adding or removing it recreates the container. A collector can select containers by their [labels](#container-labels). |
 | `spec.imagePullPolicy` | no | the `imagePullPolicy` default in `config.yml` when set; else `Always` for `:latest` or no tag, `IfNotPresent` otherwise | Image pull policy: `Always`, `IfNotPresent`, or `Pinned`. See [Image pull policy](#image-pull-policy). |
 
 ### `spec.routing`
@@ -312,6 +312,18 @@ Pinned:       postgres@sha256:9c1b4d7e3f2abafaeca130ff41ae79c7f98018fd87e177d20f
 Running image: postgres@sha256:2d6f0b8e4a1c5e953124e2943a0ef520833a53ec00009a6c756237ef124ab460
 …
 ```
+
+## Container labels
+
+Shrine sets these labels on every container it creates. Log collectors and other tools that discover containers through the Docker API, such as Grafana Alloy's `discovery.docker`, can use them to select and label containers.
+
+| Label | Value | Example |
+|-------|-------|---------|
+| `shrine.team` | The owning team's name (`metadata.owner`). | `payments` |
+| `shrine.resource` | The workload's `metadata.name`, for Applications as well as Resources. | `checkout-api` |
+| `shrine.kind` | The manifest kind: `Application` or `Resource`. | `Application` |
+
+**Stability.** These labels are stable: they won't be renamed or removed without a deprecation notice first.
 
 ## Templating
 

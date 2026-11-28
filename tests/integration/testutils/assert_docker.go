@@ -292,6 +292,27 @@ func (tc *TestCase) AssertContainerPublishesPort(name, hostPort, containerPort, 
 	return tc
 }
 
+// AssertContainerLabels asserts the container carries each label with the given value.
+func (tc *TestCase) AssertContainerLabels(name string, want map[string]string) *TestCase {
+	tc.t.Helper()
+	info, err := tc.DockerClient.ContainerInspect(context.Background(), name)
+	if err != nil {
+		tc.t.Errorf("container %q not found: %v", name, err)
+		return tc
+	}
+	for key, value := range want {
+		got, ok := info.Config.Labels[key]
+		if !ok {
+			tc.t.Errorf("container %q missing label %q", name, key)
+			continue
+		}
+		if got != value {
+			tc.t.Errorf("container %q label %q = %q, want %q", name, key, got, value)
+		}
+	}
+	return tc
+}
+
 func (tc *TestCase) AssertContainerCmd(name string, want []string) *TestCase {
 	tc.t.Helper()
 	info, err := tc.DockerClient.ContainerInspect(context.Background(), name)
