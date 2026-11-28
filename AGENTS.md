@@ -103,6 +103,8 @@ spec:
 
 `command` (Applications and Resources) is an optional list of strings that replaces the image's default command (Docker `CMD`) while keeping its entrypoint. A plain string, an empty list, or an empty item is rejected at validation. The command joins the config hash only when set, so adding, changing, or removing it recreates the container while workloads without one keep their pre-040 hash. See `specs/040-manifest-command/`.
 
+`dockerSocket: readOnly` (Applications and Resources, optional) mounts the host `/var/run/docker.sock` read-only at the same path. It requires the owning team's `quotas.allowDockerSocket: true` (default false) or the deploy fails at plan time naming the workload; it joins the config hash only when set. See issue #71.
+
 Each `env` entry uses exactly one of `value` / `valueFrom` / `template`. `template` is Go `text/template`; it resolves in topological order so a template can reference a sibling env that was itself resolved from `valueFrom`.
 
 Applications expose exactly two built-in outputs to other manifests: `host` (`<owner>.<name>`, the container DNS name) and `port` (`spec.port`). There is no `url` built-in — scheme composition is the consumer's job via `template`.
@@ -168,6 +170,7 @@ spec:
     allowedResourceTypes:
       - postgres
       - rabbitmq
+    allowDockerSocket: false   # optional; true lets workloads set dockerSocket: readOnly
 ```
 
 ## Project Structure

@@ -451,3 +451,50 @@ func (f *teardownFailingContainerBackend) RemoveContainer(RemoveContainerOp) err
 func (f *teardownFailingContainerBackend) ResolveImage(op ResolveImageOp) (ResolvedImage, error) {
 	return ResolvedImage{Ref: op.Image, Source: ImageSourceManifest}, nil
 }
+
+func deployedOp(t *testing.T, kind, name string, set *planner.ManifestSet) CreateContainerOp {
+	t.Helper()
+	backend := &capturingContainerBackend{}
+	e := &Engine{
+		Container: backend,
+		Resolver:  stubResolver{},
+		Observer:  &recordingObserver{},
+	}
+	if err := e.ExecuteDeploy([]planner.PlannedStep{{Kind: kind, Name: name}}, set); err != nil {
+		t.Fatalf("ExecuteDeploy failed: %v", err)
+	}
+	if len(backend.ops) != 1 {
+		t.Fatalf("expected exactly one CreateContainer op, got %d", len(backend.ops))
+	}
+	return backend.ops[0]
+}
+
+func TestEngine_ExecuteDeploy_ApplicationDockerSocketReachesTheOp(t *testing.T) {
+	for socket, want := range map[string]bool{manifest.DockerSocketReadOnly: true, "": false} {
+		set := emptyManifestSet()
+		app := &manifest.ApplicationManifest{}
+		app.Metadata.Name, app.Metadata.Owner = "web", "team-a"
+		app.Spec.Image = "nginx:alpine"
+		app.Spec.DockerSocket = socket
+		set.Applications["web"] = app
+
+		if got := deployedOp(t, manifest.ApplicationKind, "web", set).DockerSocket; got != want {
+			t.Errorf("dockerSocket %q: op.DockerSocket = %v, want %v", socket, got, want)
+		}
+	}
+}
+
+func TestEngine_ExecuteDeploy_ResourceDockerSocketReachesTheOp(t *testing.T) {
+	for socket, want := range map[string]bool{manifest.DockerSocketReadOnly: true, "": false} {
+		set := emptyManifestSet()
+		res := &manifest.ResourceManifest{}
+		res.Metadata.Name, res.Metadata.Owner = "db", "team-a"
+		res.Spec.Image = "postgres:16"
+		res.Spec.DockerSocket = socket
+		set.Resources["db"] = res
+
+		if got := deployedOp(t, manifest.ResourceKind, "db", set).DockerSocket; got != want {
+			t.Errorf("dockerSocket %q: op.DockerSocket = %v, want %v", socket, got, want)
+		}
+	}
+}

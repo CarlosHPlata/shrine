@@ -149,3 +149,23 @@ func TestNewDryRunEngine_CarriesThePinSnapshot(t *testing.T) {
 		t.Error("the dry-run container backend must carry the pin snapshot")
 	}
 }
+
+func TestDryRunContainer_PrintsDockerSocketLine(t *testing.T) {
+	backend := NewDryRunContainerBackend(nil)
+	op := publishOp(nil)
+	op.DockerSocket = true
+	out := createOutput(t, backend, op)
+
+	if !strings.Contains(out, "docker socket=/var/run/docker.sock (read-only)") {
+		t.Errorf("expected docker socket line, got:\n%s", out)
+	}
+}
+
+func TestDryRunContainer_NoDockerSocketLineWithoutSocket(t *testing.T) {
+	backend := NewDryRunContainerBackend(nil)
+	out := createOutput(t, backend, publishOp(nil))
+
+	if strings.Contains(out, "docker socket") {
+		t.Errorf("expected no docker socket line, got:\n%s", out)
+	}
+}

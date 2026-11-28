@@ -188,7 +188,14 @@ type ContainerSpec struct {
 	Volumes         []VolumeMount `yaml:"volumes,omitempty"`
 	Command         Command       `yaml:"command,omitempty"`
 	ImagePullPolicy string        `yaml:"imagePullPolicy,omitempty"`
+	// DockerSocket, when set to DockerSocketReadOnly, mounts the host Docker
+	// socket read-only into the container. The owning team must allow it
+	// with quotas.allowDockerSocket.
+	DockerSocket string `yaml:"dockerSocket,omitempty"`
 }
+
+// DockerSocketReadOnly is the only accepted value of spec.dockerSocket.
+const DockerSocketReadOnly = "readOnly"
 
 type ApplicationSpec struct {
 	ContainerSpec `yaml:",inline"`
@@ -219,6 +226,7 @@ type Quotas struct {
 	MaxApps              int      `yaml:"maxApps,omitempty"`
 	MaxResources         int      `yaml:"maxResources,omitempty"`
 	AllowedResourceTypes []string `yaml:"allowedResourceTypes,omitempty"`
+	AllowDockerSocket    bool     `yaml:"allowDockerSocket,omitempty"`
 }
 
 type TeamSpec struct {

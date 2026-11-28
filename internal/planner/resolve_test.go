@@ -770,6 +770,63 @@ func TestResolve_ExportAllowlist(t *testing.T) {
 	})
 }
 
+func TestResolve_DockerSocket(t *testing.T) {
+	store := &MockStore{Teams: map[string]*manifest.TeamManifest{
+		"team-a": {
+			Metadata: manifest.Metadata{Name: "team-a"},
+			Spec:     manifest.TeamSpec{Quotas: manifest.Quotas{AllowDockerSocket: true}},
+		},
+		"team-b": {Metadata: manifest.Metadata{Name: "team-b"}},
+	}}
+
+	newSet := func(owner, dockerSocket string) *ManifestSet {
+		return &ManifestSet{
+			Applications: map[string]*manifest.ApplicationManifest{
+				"web": {
+					Metadata: manifest.Metadata{Name: "web", Owner: owner},
+					Spec: manifest.ApplicationSpec{
+						ContainerSpec: manifest.ContainerSpec{Image: "img", Port: 80, DockerSocket: dockerSocket},
+					},
+				},
+			},
+			Resources: map[string]*manifest.ResourceManifest{
+				"agent": {
+					Metadata: manifest.Metadata{Name: "agent", Owner: owner},
+					Spec: manifest.ResourceSpec{
+						ContainerSpec: manifest.ContainerSpec{DockerSocket: dockerSocket},
+						Type:          "postgres",
+						Version:       "16",
+					},
+				},
+			},
+		}
+	}
+
+	t.Run("allowed team passes for app and resource", func(t *testing.T) {
+		if errs := Resolve(newSet("team-a", manifest.DockerSocketReadOnly), store, nil); len(errs) > 0 {
+			t.Errorf("expected no errors for allowed team, got: %v", errs)
+		}
+	})
+
+	t.Run("team without permission fails and names the workload", func(t *testing.T) {
+		errs := Resolve(newSet("team-b", manifest.DockerSocketReadOnly), store, nil)
+		for _, want := range []string{
+			`team "team-b": app "web" uses spec.dockerSocket, which the team does not allow (set quotas.allowDockerSocket: true)`,
+			`team "team-b": resource "agent" uses spec.dockerSocket, which the team does not allow (set quotas.allowDockerSocket: true)`,
+		} {
+			if !errorsContain(errs, want) {
+				t.Errorf("expected error %q, got: %v", want, errs)
+			}
+		}
+	})
+
+	t.Run("workloads without dockerSocket are unaffected", func(t *testing.T) {
+		if errs := Resolve(newSet("team-b", ""), store, nil); len(errs) > 0 {
+			t.Errorf("expected no errors without dockerSocket, got: %v", errs)
+		}
+	})
+}
+
 func TestValidateRegistryImages(t *testing.T) {
 	registries := []config.RegistryConfig{
 		{Host: "192.168.1.1:3000", Alias: "myregistry"},

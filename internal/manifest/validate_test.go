@@ -577,6 +577,37 @@ func TestValidate_EmptyCommandItemIsRejected(t *testing.T) {
 	}
 }
 
+func TestValidate_DockerSocketRules(t *testing.T) {
+	const want = `spec.dockerSocket must be "readOnly"`
+	for _, tc := range []struct {
+		name, value string
+		wantErr     bool
+	}{
+		{"readOnly is accepted", "readOnly", false},
+		{"empty is accepted", "", false},
+		{"readWrite is rejected", "readWrite", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cases := map[string]*Manifest{
+				"Application": applicationManifest(ApplicationSpec{ContainerSpec: ContainerSpec{Image: "img", Port: 80, DockerSocket: tc.value}}),
+				"Resource":    resourceManifest(ResourceSpec{ContainerSpec: ContainerSpec{DockerSocket: tc.value}, Type: "postgres"}),
+			}
+			for kind, m := range cases {
+				err := Validate(m)
+				if !tc.wantErr {
+					if err != nil {
+						t.Errorf("%s: expected no error, got: %v", kind, err)
+					}
+					continue
+				}
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Errorf("%s: expected error containing %q, got: %v", kind, want, err)
+				}
+			}
+		})
+	}
+}
+
 func resourceManifest(spec ResourceSpec) *Manifest {
 	return &Manifest{
 		TypeMeta: TypeMeta{Kind: ResourceKind, APIVersion: "shrine/v1"},

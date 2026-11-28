@@ -199,6 +199,14 @@ func (backend *DockerBackend) buildMounts(ctx context.Context, op engine.CreateC
 			Target: b.Target,
 		})
 	}
+	if op.DockerSocket {
+		mounts = append(mounts, mount.Mount{
+			Type:     mount.TypeBind,
+			Source:   engine.DockerSocketPath,
+			Target:   engine.DockerSocketPath,
+			ReadOnly: true,
+		})
+	}
 	return mounts, nil
 }
 
@@ -332,6 +340,11 @@ func configHash(op engine.CreateContainerOp, digest string) string {
 	volSpecs := make([]string, len(op.Volumes))
 	for i, v := range op.Volumes {
 		volSpecs[i] = v.Name + ":" + v.MountPath
+	}
+	// The socket joins the spec only when set so hashes recorded before the
+	// field existed survive the upgrade without forced recreates.
+	if op.DockerSocket {
+		volSpecs = append(volSpecs, "docker.sock:"+engine.DockerSocketPath+":ro")
 	}
 	portSpecs := make([]string, len(op.PortBindings))
 	for i, b := range op.PortBindings {

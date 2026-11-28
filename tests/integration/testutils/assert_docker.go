@@ -52,6 +52,42 @@ func (tc *TestCase) AssertContainerHasBindMount(containerName, hostSource, targe
 	return tc
 }
 
+// AssertContainerHasReadOnlyBindMount asserts the bind mount exists and is read-only.
+func (tc *TestCase) AssertContainerHasReadOnlyBindMount(containerName, hostSource, target string) *TestCase {
+	tc.t.Helper()
+	info, err := tc.DockerClient.ContainerInspect(context.Background(), containerName)
+	if err != nil {
+		tc.t.Errorf("container %q not found: %v", containerName, err)
+		return tc
+	}
+	for _, m := range info.Mounts {
+		if m.Type == "bind" && m.Source == hostSource && m.Destination == target {
+			if m.RW {
+				tc.t.Errorf("container %q bind mount %s → %s is read-write, want read-only", containerName, hostSource, target)
+			}
+			return tc
+		}
+	}
+	tc.t.Errorf("container %q missing bind mount %s → %s\nmounts: %+v", containerName, hostSource, target, info.Mounts)
+	return tc
+}
+
+// AssertContainerHasNoBindMount asserts no bind mount targets the given path.
+func (tc *TestCase) AssertContainerHasNoBindMount(containerName, target string) *TestCase {
+	tc.t.Helper()
+	info, err := tc.DockerClient.ContainerInspect(context.Background(), containerName)
+	if err != nil {
+		tc.t.Errorf("container %q not found: %v", containerName, err)
+		return tc
+	}
+	for _, m := range info.Mounts {
+		if m.Destination == target {
+			tc.t.Errorf("container %q unexpectedly mounts %s: %+v", containerName, target, m)
+		}
+	}
+	return tc
+}
+
 func (tc *TestCase) RemoveContainerIfExists(name string) {
 	tc.t.Helper()
 	ctx := context.Background()
