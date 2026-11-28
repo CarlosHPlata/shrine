@@ -46,6 +46,9 @@ func Resolve(set *ManifestSet, store state.TeamStore, registries []config.Regist
 	// 4. Check AllowedResourceTypes
 	errs = append(errs, allowedResourceTypes(set, teamCache)...)
 
+	// 4b. Check spec.dockerSocket permission
+	errs = append(errs, allowedDockerSocket(set, teamCache)...)
+
 	// 5. Validate registry aliases in image references
 	errs = append(errs, validateRegistryImages(set, registries)...)
 
@@ -236,6 +239,29 @@ func enforceQuota(store state.TeamStore, appCounts, resCounts map[string]int) (m
 		}
 	}
 	return teamCache, errs
+}
+
+// allowedDockerSocket validates that every application and resource setting
+// spec.dockerSocket belongs to a team whose quotas allow the Docker socket.
+func allowedDockerSocket(set *ManifestSet, teamCache map[string]*manifest.TeamManifest) []error {
+	var errs []error
+	denied := func(owner string) bool {
+		team, ok := teamCache[owner]
+		return !ok || !team.Spec.Quotas.AllowDockerSocket
+	}
+	for _, app := range set.Applications {
+		if app.Spec.DockerSocket != "" && denied(app.Metadata.Owner) {
+			errs = append(errs, fmt.Errorf("team %q: app %q uses spec.dockerSocket, which the team does not allow (set quotas.allowDockerSocket: true)",
+				app.Metadata.Owner, app.Metadata.Name))
+		}
+	}
+	for _, res := range set.Resources {
+		if res.Spec.DockerSocket != "" && denied(res.Metadata.Owner) {
+			errs = append(errs, fmt.Errorf("team %q: resource %q uses spec.dockerSocket, which the team does not allow (set quotas.allowDockerSocket: true)",
+				res.Metadata.Owner, res.Metadata.Name))
+		}
+	}
+	return errs
 }
 
 // allowedResourceTypes validates that all resources in the set use types allowed by their

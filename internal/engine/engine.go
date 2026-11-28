@@ -188,6 +188,7 @@ func (engine *Engine) deployApplication(
 		Env:              env,
 		Volumes:          volumes,
 		Command:          application.Spec.Command,
+		DockerSocket:     application.Spec.DockerSocket == manifest.DockerSocketReadOnly,
 		ExposeToPlatform: application.Spec.Networking.ShouldAttachToPlatform(),
 		ImagePullPolicy:  manifest.EffectivePullPolicy(application.Spec.Image, application.Spec.ImagePullPolicy),
 	}
@@ -412,6 +413,7 @@ func (engine *Engine) deployResource(set *planner.ManifestSet, step planner.Plan
 		Env:              env,
 		Volumes:          volumes,
 		Command:          resource.Spec.Command,
+		DockerSocket:     resource.Spec.DockerSocket == manifest.DockerSocketReadOnly,
 		ExposeToPlatform: resource.Spec.Networking.ExposeToPlatform,
 		ImagePullPolicy:  manifest.EffectivePullPolicy(resource.Spec.Image, resource.Spec.ImagePullPolicy),
 	}

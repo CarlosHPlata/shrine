@@ -102,6 +102,7 @@ func validateApplicationSpec(spec ApplicationSpec) []string {
 		errs = append(errs, validateVolumeMounts(spec.Volumes)...)
 	}
 	errs = append(errs, validateCommand(spec.Command)...)
+	errs = append(errs, validateDockerSocket(spec.DockerSocket)...)
 	return errs
 }
 
@@ -118,6 +119,14 @@ func validateCommand(command []string) []string {
 		}
 	}
 	return errs
+}
+
+// validateDockerSocket checks spec.dockerSocket; empty means the mount is absent.
+func validateDockerSocket(value string) []string {
+	if value == "" || value == DockerSocketReadOnly {
+		return nil
+	}
+	return []string{`spec.dockerSocket must be "readOnly"`}
 }
 
 const (
@@ -166,6 +175,7 @@ func validateResourceSpec(spec ResourceSpec) []string {
 		errs = append(errs, validateVolumeMounts(spec.Volumes)...)
 	}
 	errs = append(errs, validateCommand(spec.Command)...)
+	errs = append(errs, validateDockerSocket(spec.DockerSocket)...)
 
 	return errs
 }

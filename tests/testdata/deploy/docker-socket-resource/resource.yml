@@ -1,0 +1,12 @@
+apiVersion: shrine/v1
+kind: Resource
+metadata:
+  name: cache-socket
+  owner: shrine-deploy-test
+spec:
+  type: cache
+  version: "1"
+  image: traefik/whoami:v1.10.2
+  dockerSocket: readOnly
+  networking:
+    exposeToPlatform: false

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
+	"github.com/docker/docker/api/types/mount"
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/api/types/volume"
 	"github.com/docker/docker/client"
@@ -282,6 +284,29 @@ func TestConfigHash_NoCommandKeepsThePreUpgradeHash(t *testing.T) {
 	}
 }
 
+func TestConfigHash_DockerSocketChangesTheHash(t *testing.T) {
+	without := engine.CreateContainerOp{Team: "team-a", Name: "web", Image: "node:22", Env: []string{"A=1"}}
+	with := without
+	with.DockerSocket = true
+
+	if configHash(without, "sha256:local") == configHash(with, "sha256:local") {
+		t.Error("adding the docker socket must change the config hash")
+	}
+}
+
+func TestConfigHash_NoDockerSocketKeepsThePreUpgradeHash(t *testing.T) {
+	op := engine.CreateContainerOp{
+		Env:              []string{"A=1"},
+		Volumes:          []engine.VolumeMount{{Name: "data", MountPath: "/data"}},
+		ExposeToPlatform: true,
+	}
+
+	want := state.ConfigHash("sha256:local", op.Env, []string{"data:/data"}, []string{}, true)
+	if got := configHash(op, "sha256:local"); got != want {
+		t.Errorf("configHash = %q, want the pre-upgrade hash %q", got, want)
+	}
+}
+
 // captureCreatedConfig runs a fresh creation for op and returns the container
 // config that reached ContainerCreate.
 func captureCreatedConfig(t *testing.T, op engine.CreateContainerOp) *container.Config {
@@ -317,5 +342,37 @@ func TestCreateContainer_NoCommandLeavesCmdUnset(t *testing.T) {
 
 	if cfg.Cmd != nil {
 		t.Errorf("container Cmd = %q, want unset so the image's default command runs", cfg.Cmd)
+	}
+}
+
+func captureCreatedMounts(t *testing.T, op engine.CreateContainerOp) []mount.Mount {
+	t.Helper()
+	fake := &fakeDockerAPI{createErr: errors.New("create rejected by fake")}
+	backend := &DockerBackend{client: fake, registries: testRegistries, observer: engine.NoopObserver{}}
+
+	if err := backend.CreateContainer(op); err == nil {
+		t.Fatal("expected CreateContainer to surface the fake's creation error")
+	}
+	if fake.createdHost == nil {
+		t.Fatal("ContainerCreate was never called")
+	}
+	return fake.createdHost.Mounts
+}
+
+func TestCreateContainer_DockerSocketIsBoundReadOnly(t *testing.T) {
+	op := aliasTestOp("node:22")
+	op.DockerSocket = true
+
+	want := mount.Mount{Type: mount.TypeBind, Source: "/var/run/docker.sock", Target: "/var/run/docker.sock", ReadOnly: true}
+	if got := captureCreatedMounts(t, op); !slices.Contains(got, want) {
+		t.Errorf("mounts = %+v, want to include %+v", got, want)
+	}
+}
+
+func TestCreateContainer_NoDockerSocketMountsNothing(t *testing.T) {
+	for _, m := range captureCreatedMounts(t, aliasTestOp("node:22")) {
+		if m.Target == "/var/run/docker.sock" {
+			t.Errorf("unexpected docker socket mount %+v", m)
+		}
 	}
 }

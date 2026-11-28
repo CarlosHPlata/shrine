@@ -57,6 +57,10 @@ func (d *DryRunContainerBackend) CreateContainer(op engine.CreateContainerOp) er
 		fmt.Fprintf(d.Out, "\n  volumes=%s", strings.Join(parts, ", "))
 	}
 
+	if op.DockerSocket {
+		fmt.Fprintf(d.Out, "\n  docker socket=%s (read-only)", engine.DockerSocketPath)
+	}
+
 	if op.ExposeToPlatform {
 		fmt.Fprintf(d.Out, "\n  attach to platform network=shrine.platform")
 	}

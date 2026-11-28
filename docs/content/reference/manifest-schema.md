@@ -30,6 +30,7 @@ spec:
     maxResources: <int>
     allowedResourceTypes:
       - <string>
+    allowDockerSocket: <bool>
   registryUser: <string>
 ```
 
@@ -41,6 +42,7 @@ spec:
 | `spec.quotas.maxApps` | no | 0 (unlimited) | Maximum number of Application manifests the team may deploy. |
 | `spec.quotas.maxResources` | no | 0 (unlimited) | Maximum number of Resource manifests the team may deploy. |
 | `spec.quotas.allowedResourceTypes` | no | any | Restricts which resource types (e.g. `postgres`) are permitted. |
+| `spec.quotas.allowDockerSocket` | no | `false` | Lets the team's workloads set `spec.dockerSocket: readOnly`. Off by default: Docker socket access is close to root on the host. |
 | `spec.registryUser` | no | — | Docker registry username associated with this team. |
 
 ## Resource
@@ -101,6 +103,7 @@ spec:
 | `spec.volumes[].name` | yes (per entry) | — | Logical volume name; must be unique within the manifest. |
 | `spec.volumes[].mountPath` | yes (per entry) | — | Absolute path inside the container. |
 | `spec.command` | no | the image's default command | List of strings that replaces the image's default command (Docker `CMD`); the image's entrypoint is kept. See [`spec.command`](#speccommand). |
+| `spec.dockerSocket` | no | — | Only `readOnly`: mounts the host's `/var/run/docker.sock` read-only at the same path. Requires the team's `quotas.allowDockerSocket`; otherwise the deploy fails before anything is created. Adding or removing it recreates the container. |
 | `spec.imagePullPolicy` | no | the `imagePullPolicy` default in `config.yml` when set; else `Always` for `:latest` or no tag, `IfNotPresent` otherwise | Image pull policy: `Always`, `IfNotPresent`, or `Pinned`. See [Image pull policy](#image-pull-policy). |
 
 † Each `env` entry must set exactly one of `value`, `valueFrom`, `template`, or `generated`.
@@ -162,6 +165,7 @@ spec:
 | `spec.networking.exposeToPlatform` | no | `false` | Attach the container to the platform network and include it in Traefik routing generation. |
 | `spec.networking.publish` | no | not published | Publish the container's `spec.port` on the host's loopback interface (`localhost:<port>`). See [`spec.networking.publish`](#specnetworkingpublish). |
 | `spec.command` | no | the image's default command | List of strings that replaces the image's default command (Docker `CMD`); the image's entrypoint is kept. See [`spec.command`](#speccommand). |
+| `spec.dockerSocket` | no | — | Only `readOnly`: mounts the host's `/var/run/docker.sock` read-only at the same path. Requires the team's `quotas.allowDockerSocket`; otherwise the deploy fails before anything is created. Adding or removing it recreates the container. |
 | `spec.imagePullPolicy` | no | the `imagePullPolicy` default in `config.yml` when set; else `Always` for `:latest` or no tag, `IfNotPresent` otherwise | Image pull policy: `Always`, `IfNotPresent`, or `Pinned`. See [Image pull policy](#image-pull-policy). |
 
 ### `spec.routing`

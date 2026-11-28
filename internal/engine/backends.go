@@ -7,6 +7,10 @@ type VolumeMount struct {
 	MountPath string
 }
 
+// DockerSocketPath is the host Docker socket, mounted at the same path inside
+// a container whose CreateContainerOp sets DockerSocket.
+const DockerSocketPath = "/var/run/docker.sock"
+
 type BindMount struct {
 	Source string
 	Target string
@@ -28,14 +32,16 @@ type PublishPort struct {
 }
 
 type CreateContainerOp struct {
-	Team             string
-	Name             string
-	Image            string
-	Kind             string
-	Network          string
-	Env              []string
-	Volumes          []VolumeMount
-	Command          []string
+	Team    string
+	Name    string
+	Image   string
+	Kind    string
+	Network string
+	Env     []string
+	Volumes []VolumeMount
+	Command []string
+	// DockerSocket mounts DockerSocketPath read-only into the container.
+	DockerSocket     bool
 	ExposeToPlatform bool
 	ImagePullPolicy  string
 	RestartPolicy    string
